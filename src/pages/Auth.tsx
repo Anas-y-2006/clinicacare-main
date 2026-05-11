@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { ArrowRight, Mail, Lock, User as UserIcon, Stethoscope, Shield } from "lucide-react";
+import { ArrowRight, Mail, Lock, User as UserIcon, Stethoscope, Shield, Loader2 } from "lucide-react";
 
 const loginSchema = z.object({
   email: z.string().trim().email("Enter a valid email").max(255),
@@ -78,11 +78,8 @@ const Auth = () => {
         }
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
-        // role-based redirect
-        const { data: u } = await supabase.auth.getUser();
-        const { data: r } = await supabase.from("user_roles").select("role").eq("user_id", u.user!.id).maybeSingle();
         toast.success("Welcome back!");
-        nav(r?.role === "doctor" ? "/doctor/dashboard" : "/patient/dashboard");
+        nav("/");
       }
     } catch (err: any) {
       toast.error(err.message ?? "Something went wrong");
@@ -92,12 +89,16 @@ const Auth = () => {
   };
 
   const forgot = async () => {
-    if (!email) return toast.error("Enter your email first");
+    // Validate the email field before hitting the network
+    const result = z.string().trim().email("Enter a valid email address").safeParse(email);
+    if (!result.success) return toast.error(result.error.issues[0].message);
+    setBusy(true);
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
       redirectTo: `${window.location.origin}/reset-password`,
     });
-    if (error) toast.error(error.message);
-    else toast.success("Password reset link sent");
+    setBusy(false);
+    if (error) return toast.error(error.message);
+    toast.success("Reset link sent! Check your inbox.");
   };
 
   return (
@@ -166,7 +167,9 @@ const Auth = () => {
               </div>
 
               <Button type="submit" className="w-full gap-2" size="lg" disabled={busy}>
-                {mode === "login" ? "Sign In" : "Create Account"} <ArrowRight className="h-4 w-4" />
+                {busy
+                  ? <Loader2 className="h-4 w-4 animate-spin" />
+                  : <>{mode === "login" ? "Sign In" : "Create Account"} <ArrowRight className="h-4 w-4 rtl:rotate-180" /></>}
               </Button>
             </form>
           </div>
